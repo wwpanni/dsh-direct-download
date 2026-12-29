@@ -1,0 +1,125 @@
+# dsh-direct-download
+
+DeepSeek Harness（DSH）插件：在文件右键「⋯」菜单里增加 **「直链下载」**，通过受 DSH 登录保护的同源 HTTP 路由把原文件流式传给浏览器或手机系统下载器。
+
+**解决什么问题**：DSH 内置的「下载」菜单会先调用 `workspaceFiles.readBytes` 把整个文件读进内存再在浏览器里生成 Blob，默认完整文件上限是 **32 MiB**（另一个 `/api/file` 路由上限 50 MiB），所以 200 MB 左右的 APK、安装包会报：
+
+> 无法保存文件，请检查源文件和目标位置后重试
+
+本插件改为 **认证后的 HTTP 流式下载**（`Content-Disposition: attachment` + `Content-Length` + `Accept-Ranges`），没有 32 MiB 上限，支持断点续传；浏览器走自带下载管理器，Android DSH Web Phone App 的 WebView 会把它交给系统 DownloadManager（写入「下载记录」）。
+
+## 功能
+
+- 文件「⋯」菜单新增「直链下载」，原有「下载」保持不变
+- 流式传输（256 KiB 分块 + 背压），不把大文件读进 Node/WebView 内存
+- 支持 HTTP `Range`（206 Partial Content）断点续传
+- 文件名 UTF-8（`filename*=UTF-8''…`）与 ASCII 回退
+- 只读、仅 `GET`/`HEAD`
+
+## 工作原理
+
+- **Host 侧**：在 DSH `webServer` 上注册 `GET|HEAD /api/direct-download?sessionId=…&path=…`
+  - 路由 `auth: 'required'`，只接受已登录的 DSH `owner` 会话（未登录返回 401/302）
+  - 用 `ctx.get('workspaceFiles').scopeOf(sessionId)` 取当前会话的工作区根目录（兼容 0.3.x 的 `workspaceRoot` 与 0.4.x 的 `roots[{host, rootDir}]`）
+  - `realpath` 后确认文件位于工作区根目录内，拒绝隐藏路径（`.xxx` 文件/目录）和隐藏文件
+  - `O_NOFOLLOW` 打开文件，基于打开的 fd 做 stat 与流式读取
+  - 响应带 `Content-Disposition: attachment`、`X-Content-Type-Options: nosniff`、`X-Accel-Buffering: no`
+- **Client 侧**：向 `contextMenus` 注册 `target: 'file'` 的「直链下载」；点击后把同源 URL 放进一个隐藏 iframe 触发下载（不使用 `fetch`/`Blob`，也不走手机 App 的 blob→base64 桥）
+
+## 安装
+
+来源：<https://github.com/wwpanni/dsh-direct-download>
+
+### 方式 1：按 GitHub 仓库安装（推荐，重装后一条命令）
+
+```bash
+dsh plugin --profile web add github:wwpanni/dsh-direct-download
+```
+
+或使用 HTTPS 仓库地址：
+
+```bash
+dsh plugin --profile web add git+https://github.com/wwpanni/dsh-direct-download.git
+```
+
+安装后 **重启 DSH**（或在管理面板里重启），然后刷新网页。插件管理器会把 `dsh-direct-download` 自动加入 `dsh.profile.bundles`。
+
+### 方式 2：本地目录安装
+
+```bash
+git clone https://github.com/wwpanni/dsh-direct-download
+dsh plugin --profile web add ./dsh-direct-download
+```
+
+也可以把目录放进 `profiles/web/plugins/dsh-direct-download/`，在 `profiles/web/package.json` 的 `dependencies` 写入 `"dsh-direct-download": "file:./plugins/dsh-direct-download"`，并把它加到 `dsh.profile.bundles`，然后在该 profile 目录执行 `pnpm install`，重启 DSH。
+
+## 使用
+
+1. 刷新 DSH 网页（首次安装或更新后必须刷新，客户端脚本按启动版本缓存）
+2. 在消息里的文件卡片或文件链接上点「⋯」→ **「直链下载」**
+3. 浏览器：由浏览器下载管理器保存；手机 App：由系统 DownloadManager 保存并出现在「下载记录」
+
+## 安全设计
+
+- 必须登录 DSH；登录 cookie `SameSite=Strict`，且处理函数显式校验对端身份为 `owner`
+- 拒绝 `Sec-Fetch-Site: cross-site`
+- 只能下载**当前会话工作区**内的普通文件；越界、隐藏路径、符号链接逃逸返回 403/404
+- 默认**不**放行整个飞牛共享父目录（`/vol1/@appshare/Harness`），因为 `.dsh` 数据目录（凭据、会话记录）就在其下
+- 强制附件下载 + `nosniff`，不会在 DSH 源内渲染 HTML/SVG
+- 只读，无上传/修改/删除能力
+
+### 额外允许的根目录（可选）
+
+默认只允许会话工作区。如需允许其他目录，可设置环境变量（`:` 分隔多个路径）：
+
+```bash
+DSH_DIRECT_DOWNLOAD_ROOTS=/vol1/@appshare/Harness/工作:/path/to/other
+```
+
+不要把它指向 DSH 数据目录（如 `.dsh`）或包含凭据的目录。
+
+## 反向代理
+
+- 本插件自带 `X-Accel-Buffering: no`，nginx 系反代会据此关闭响应缓冲
+- Lucky（Go `httputil.ReverseProxy`）默认逐块流式转发；如果在该反代规则的「超时时间」里设了很短的固定总超时，长下载可能被截断，把它调大或清空即可
+- 不要在该反代规则上启用响应缓存/内容替换/响应体过滤
+- 插件只使用同源相对路径，经过子路径反代时以页面 `document.baseURI` 解析
+
+## 兼容性
+
+- 已在 DSH **0.3.0-rc.4**、**0.4.0-rc.1**、**0.4.0-rc.2** 实测通过
+- Node ≥ 22.18（使用 `node:fs`、`node:path`；不依赖任何 `@deepseek-ai/*` 包，无需构建步骤）
+- 仅支持本地工作区；远程 exec-host 工作区不支持（会返回 403）
+
+## 文件结构
+
+```
+package.json          DSH bundle 清单（dsh.bundle.patch + dsh.client）
+cordis.patch.yml      插入 host 插件条目
+lib/index.js          Host 侧路由（流式下载）
+lib/client.js         Client 侧菜单贡献
+```
+
+## 开发 / 测试
+
+无构建步骤，`lib/` 下即源码。可以用一个隔离的 profile 验证：
+
+```bash
+DSH_HOME=/tmp/dsh-test node <dsh>/node_modules/.bin/dsh web --no-open --port 13090
+# 用启动日志里的 token 登录后：
+curl -I --get --data-urlencode 'sessionId=<会话id>' \
+  --data-urlencode 'path=<工作区文件名>' \
+  'http://127.0.0.1:13090/api/direct-download'
+```
+
+预期：`200`、`Content-Disposition: attachment`、`Content-Length`、`Accept-Ranges: bytes`；`Range: bytes=0-1023` 返回 `206`；未登录 `401`；工作区外 `403`。
+
+## 限制与注意
+
+- 下载 URL 的查询参数包含绝对路径，会进入浏览器历史；若 Lucky 开启访问日志也会记录。链接需要 DSH 登录态，不能作为公开分享链接
+- 无并发/限速控制（单用户 NAS 场景可接受）
+- 直接使用 Node `fs` 读取，不经过 DSH 的 `ctx.fs` 沙箱/观察策略
+
+## License
+
+MIT
