@@ -1,7 +1,7 @@
 {
   "name": "dsh-direct-download",
-  "version": "0.1.0",
-  "description": "Direct streaming download of workspace files through authenticated same-origin HTTP route (no 32 MiB RPC cap).",
+  "version": "0.2.0",
+  "description": "DSH plugin: direct streaming download (no 32 MiB RPC cap), ChatGPT-style user-message editing, and a feature console with per-profile switches.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
