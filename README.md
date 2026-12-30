@@ -39,7 +39,7 @@ DeepSeek Harness（DSH）插件，包含两个可开关的功能：
   2. `controller.prompt({ requestId, sessionId: childId, mode: 'queue', content: [{ type: 'text', text }] })`
   3. `ctx.get('workspaceRegistry').archiveSession(sessionId, { stopActivity: true })`（源会话归档，子会话占据其位置）
 
-  `message-before` 切割点会保留该用户消息之前的所有已完成步骤，并把当前轮次之前的记录继承给新子会话；原消息中的图片/附件不会带入新消息（只保留文本，弹窗里会提示）。
+  `message-before` 切割点会保留该用户消息之前的所有已完成步骤，并把当前轮次之前的记录继承给新子会话；原消息中的图片/附件不会带入新消息（只保留文本，弹窗里会提示）。如果编辑的是会话里的**第一条用户消息**（它前面没有可继承的已完成轮次，`message-before` 无切割点），会自动改为新建一条同样工作区/预设的会话并发送编辑后的文本，再归档原会话。
 - **控制台/开关**：Host 在 `GET|POST /api/dsh-direct-download/settings` 读写设置；Client 在插件管理 `plugins.bundle.config` 插槽（key 为包名 `dsh-direct-download`）注册控制台组件，并缓存设置用于菜单与编辑按钮的条件显示。
 
 ## 安装
