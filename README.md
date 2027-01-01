@@ -6,7 +6,7 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 2. **工作区文件管理**：在右侧栏的引导页里增加「工作区文件管理」标签：文件树、搜索、上传、下载、新建/重命名/删除、文本编辑保存，并显示 Git 状态标记。
 3. **Git**：在右侧栏的引导页里增加「Git」标签：查看更改、暂存/取消暂存、丢弃、提交、提交历史图与差异；支持发现工作区里的多个子仓库并切换。
 4. **侧边栏管理**：接管右侧栏的启动页（引导页），点页面上的「管理」可以自行勾选显示/隐藏各插件在侧边栏里的入口（包含 DSH 官方入口与第三方插件入口）。
-5. **推理等级滑条**：在模型管理菜单里增加一条可拖动的推理等级滑条，只在模型菜单打开时显示；参考 `dsh-codex-effort-slider` 的交互，通过 DSH 官方插槽与模型目录实现。
+5. **推理等级滑条**：在模型管理菜单里用一条可拖动的推理等级滑条直接替代官方的「推理等级」行，标题为「推理等级」，只在模型菜单打开时显示；参考 `dsh-codex-effort-slider` 的交互，通过 DSH 官方插槽与模型目录实现。
 
 插件管理页里的 **控制台** 可以分别开启/关闭「直链下载」「工作区文件管理」「Git」「侧边栏管理」「推理等级滑条」；设置按 profile 保存在 `profiles/web/dsh-direct-download.json`，默认全部开启，修改后立即生效，不需要重启。
 
@@ -18,9 +18,10 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 
 ## 更新说明
 
-最新版本 **0.9.0**：
+最新版本 **0.9.1**：
 
-- 新增 **推理等级滑条**（开关 `effortSlider`，默认开启）：在模型管理菜单底部显示一条可拖动滑条，**只在打开模型菜单时出现**，关闭菜单即移除；松手切换到对应推理档位，支持键盘方向键 / Home / End，关闭开关后恢复 DSH 原生模型菜单；
+- **推理等级滑条**（开关 `effortSlider`，默认开启）开启后会直接替代模型管理菜单中的官方「推理等级」行，标题也显示为「推理等级」，不再同时出现两行；只在打开模型菜单时出现，关闭菜单即移除；
+- 滑条颜色填充只延伸到滑钮中心，不再越过滑钮；松手切换到对应推理档位，支持键盘方向键 / Home / End，关闭开关后恢复 DSH 原生模型菜单；
 - Git 标签默认选择当前会话对应的项目仓库（按会话近期工具调用/消息中的仓库路径或名称推断，可手动切换）；
 - 侧边栏入口管理支持 ↑ / ↓ 手动排序，顺序保存在 profile 设置 `sidebarEntryOrder`；
 - 功能名统一为「工作区文件管理」；
@@ -69,13 +70,14 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 
 ### 推理等级滑条（模型管理菜单）
 
-- 只在打开输入框上方的 **模型管理菜单** 时显示，位于模型、Effort、Agent teamwork 行下方；关闭菜单后组件随插槽卸载，其他页面和输入框区域都不会出现
+- 只在打开输入框上方的 **模型管理菜单** 时显示，并**直接替代官方的「推理等级」行**：滑条位于「模型」行之后、「Agent teamwork」之前，标题显示为「推理等级」；关闭菜单后组件随插槽卸载，其他页面和输入框区域都不会出现
+- 滑条颜色填充只延伸到滑钮中心，滑钮右侧不会出现多余的色块；刻度与档位名称仍显示在轨道内和下方
 - 档位与名称来自当前会话的官方模型目录（例如 `Low` / `High` / `Max`），当前档位与官方模型菜单保持同步
 - 拖动时实时预览目标档位，松手后通过官方 ModelDirectory 的 `select` 切换到该档位；写入失败会在滑条下方显示错误并触发模型菜单的错误提示
 - 支持键盘：`←` / `→`（或 `↑` / `↓`）切换档位，`Home` / `End` 跳到最低 / 最高档
 - 当前会话处于锁定或忙碌状态时不可拖动，与官方模型菜单的限制一致
-- 开关保存在 profile 设置 `effortSlider`（默认 `true`）；关闭后模型菜单保持 DSH 原样
-- 仅使用 DSH 官方插槽 `conversation.input.model.options` 与 `ctx.modelDirectories`，不查找或修改官方 DOM，DSH 更新后更不容易失效
+- 开关保存在 profile 设置 `effortSlider`（默认 `true`）；关闭后恢复 DSH 原生「推理等级」行与模型菜单
+- 通过 DSH 官方插槽 `conversation.input.model.options` 与 `ctx.modelDirectories` 渲染和读写档位；仅在模型菜单打开、开关开启时，对当前菜单临时隐藏官方「推理等级」行并调整滑条位置，菜单关闭或开关关闭时恢复，不做全局 DOM 查找
 
 ### 侧边栏管理（右侧栏启动页）
 
@@ -118,7 +120,7 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
   - 文本编辑器：通过扩展优先级注册 `dd-editor` 标签类型，`patterns` 为 `dsh-resource://file/**`，`canOpen` 按扩展名判断文本；标签内再按扩展名决定默认视图：Markdown 用 `MarkdownText` 渲染，HTML 用沙盒 iframe 预览，JSON 格式化预览，其余进入纯文本编辑；均可切到「编辑」后保存，二进制/图片继续由原生预览接管
   - 标签注册跟随开关动态增删：关闭功能时注销对应标签类型、插槽内容和引导卡片，并关闭当前屏幕上该类型的已打开标签
   - 侧边栏管理：通过 `sidebar.right.tab.guide` chain 插槽接管启动页，用 `ctx.sidebarRightTabs.guide()` 读取所有已注册入口，按 `sidebarEntryOrder` 排序、按 `hiddenSidebarEntries` 过滤卡片；卡片点击仍通过 `tab.actions.openTab(..., { replaceTab: true })` + `close()` 打开，与原生启动页一致
-  - 推理等级滑条：向 `conversation.input.model.options` 插槽注册，因此只在模型管理菜单打开时挂载；通过 `ctx.modelDirectories.directoryFor(sessionId)` 读取会话模型目录并订阅变化，拖动松手后调用 `directory.select({ provider, model, reasoningEffort })` 写入；开关关闭时组件直接返回空
+  - 推理等级滑条：向 `conversation.input.model.options` 插槽注册，因此只在模型管理菜单打开时挂载；通过 `ctx.modelDirectories.directoryFor(sessionId)` 读取会话模型目录并订阅变化，拖动松手后调用 `directory.select({ provider, model, reasoningEffort })` 写入；开关开启且菜单打开时，在组件布局阶段隐藏同一菜单中的官方「推理等级」行并把滑条排到「模型」行之后，卸载时恢复全部样式；开关关闭时组件直接返回空
   - 设置由 Client 缓存并订阅：控制台保存后立即重新注册/注销标签，不需要刷新页面
   - Git 提交图布局算法改编自 `dsh-better-sidebar`（MIT，Copyright (c) 2026 dsh-external），详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
 
