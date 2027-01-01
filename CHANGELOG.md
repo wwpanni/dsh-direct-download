@@ -1,5 +1,16 @@
 # 更新说明
 
+## 0.10.0 — 2027-01-01
+
+- 项目更名为 **DSH 工具箱（`dsh-toolbox`）**：
+  - GitHub 仓库、package 名、Cordis 插件名、浏览器模块 id、控制台标题和文档统一改为 `dsh-toolbox` / DSH 工具箱；
+  - 安装命令改为 `dsh plugin --profile web add github:wwpanni/dsh-toolbox`；
+  - 已有 profile 需要重新安装到新包名（旧设置会自动沿用）。
+- 兼容性保留：
+  - 内部 HTTP 路由仍为 `/api/dsh-direct-download/...` 与 `/api/direct-download`；
+  - 设置文件仍为 `profiles/web/dsh-direct-download.json`，已有开关和偏好不会丢失；
+  - 右侧栏入口 kind（`dd-files`、`dd-git`）与 `sidebarEntryOrder` 排序键保持不变。
+
 ## 0.9.9 — 2027-01-01
 
 - 新增独立开关「扩展文件预览」（配置键 `extendedPreview`，默认开启）：

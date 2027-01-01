@@ -1,6 +1,8 @@
-# dsh-direct-download
+# DSH 工具箱（dsh-toolbox）
 
 DeepSeek Harness（DSH）插件，包含六个可分别开关的功能：
+
+> 原名 `dsh-direct-download`，现已更名为 `dsh-toolbox`（DSH 工具箱）。为兼容旧安装和已有设置，内部 HTTP 接口仍保留 `/api/dsh-direct-download/...`、`/api/direct-download`，设置文件仍沿用 `profiles/web/dsh-direct-download.json`。
 
 1. **直链下载**：在文件右键「⋯」菜单里增加「直链下载」，通过受 DSH 登录保护的同源 HTTP 路由把原文件流式传给浏览器或手机系统下载器。
 2. **工作区文件管理**：在右侧栏的引导页里增加「工作区文件管理」标签：文件树、搜索、上传、下载、新建/重命名/删除、文本编辑保存，并显示 Git 状态标记。
@@ -9,7 +11,7 @@ DeepSeek Harness（DSH）插件，包含六个可分别开关的功能：
 5. **推理等级滑条**：在模型管理菜单里用一条可拖动的推理等级滑条直接替代官方的「推理等级」行，标题为「推理等级」，只在模型菜单打开时显示；参考 `dsh-codex-effort-slider` 的交互，通过 DSH 官方插槽与模型目录实现。
 6. **扩展文件预览**：为 MP4 等 DSH 原生不支持的文件格式提供插件标签页内预览；当前支持 mp4 / m4v / webm / mov / ogv 视频播放，后续其他不兼容格式也会归入这个开关。
 
-插件管理页里的 **控制台** 可以分别开启/关闭「直链下载」「工作区文件管理」「扩展文件预览」「Git」「侧边栏管理」「推理等级滑条」；设置按 profile 保存在 `profiles/web/dsh-direct-download.json`，默认全部开启，修改后立即生效，不需要重启。
+插件管理页里的 **控制台** 可以分别开启/关闭「直链下载」「工作区文件管理」「扩展文件预览」「Git」「侧边栏管理」「推理等级滑条」；设置按 profile 保存在 `profiles/web/dsh-direct-download.json`（兼容保留旧文件名），默认全部开启，修改后立即生效，不需要重启。
 
 **解决什么问题**：DSH 内置的「下载」菜单会先调用 `workspaceFiles.readBytes` 把整个文件读进内存再在浏览器里生成 Blob，默认完整文件上限是 **32 MiB**（另一个 `/api/file` 路由上限 50 MiB），所以 200 MB 左右的 APK、安装包会报：
 
@@ -19,8 +21,11 @@ DeepSeek Harness（DSH）插件，包含六个可分别开关的功能：
 
 ## 更新说明
 
-最新版本 **0.9.9**：
+最新版本 **0.10.0**：
 
+- 项目正式更名为 **DSH 工具箱（`dsh-toolbox`）**：GitHub 仓库、package 名、插件名、控制台标题和文档同步更新；旧仓库链接会由 GitHub 自动重定向；
+- 保持兼容：内部 HTTP 路由 `/api/dsh-direct-download/...`、`/api/direct-download` 和设置文件 `profiles/web/dsh-direct-download.json` 不改名，已有开关与偏好（侧边栏顺序、隐藏入口、推理等级滑条等）自动沿用；
+- 安装命令改为 `dsh plugin --profile web add github:wwpanni/dsh-toolbox`，已有 profile 需要重新安装到新包名；
 - 新增独立开关 **「扩展文件预览」**（`extendedPreview`，默认开启）：控制 MP4 等 DSH 原生不支持的文件在本插件标签页内预览；关闭后这些文件交回 DSH 原生预览并关闭已打开的视频标签，后续其他不兼容格式也会归入这个开关；
 - 工作区文件管理支持视频内嵌播放：点击 `.mp4` / `.m4v` / `.webm` / `.mov` / `.ogv` 文件会在插件标签页内用 HTML5 播放器打开，支持进度拖动、音量与全屏；视频通过带 Range 的 `inline=1` 流式路由播放；
 - 修复单档位或不支持调节的模型显示空滑条的问题：模型少于两个推理档位时不再显示滑条，也不隐藏官方「推理等级」行，恢复 DSH 原生模型菜单；
@@ -104,14 +109,14 @@ DeepSeek Harness（DSH）插件，包含六个可分别开关的功能：
 
 ### 控制台
 
-- DSH 插件管理 → 打开 `dsh-direct-download` 页面，六个开关分别控制「直链下载」「工作区文件管理」「扩展文件预览」「Git」「侧边栏管理」「推理等级滑条」
+- DSH 插件管理 → 打开 `dsh-toolbox`（DSH 工具箱）页面，六个开关分别控制「直链下载」「工作区文件管理」「扩展文件预览」「Git」「侧边栏管理」「推理等级滑条」
 - 关闭「直链下载」：文件菜单立即消失，`/api/direct-download` 返回 403
 - 关闭「工作区文件管理」：右侧栏的「工作区文件管理」引导卡片与标签立即消失，`fs.*` 接口与上传路由返回 403；已打开的文件管理标签会尽量关闭（不影响「扩展文件预览」）
 - 关闭「扩展文件预览」：不再接管 MP4 等扩展格式的预览，已打开的视频标签会关闭，`inline=1` 视频流返回 403；不影响工作区文件管理
 - 关闭「Git」：右侧栏的「Git」引导卡片与标签立即消失，`git.*` 接口返回 403；已打开的「Git」标签会尽量关闭
 - 关闭「侧边栏管理」：注销启动页接管，恢复 DSH 原生启动页
 - 关闭「推理等级滑条」：模型菜单里立即不再渲染滑条，恢复 DSH 原生模型菜单
-- 修改写入 `profiles/web/dsh-direct-download.json`，只影响当前 profile；读取失败时默认全部开启
+- 修改写入 `profiles/web/dsh-direct-download.json`（兼容旧文件名），只影响当前 profile；读取失败时默认全部开启
 
 ## 工作原理
 
@@ -141,30 +146,30 @@ DeepSeek Harness（DSH）插件，包含六个可分别开关的功能：
 
 ## 安装
 
-来源：<https://github.com/wwpanni/dsh-direct-download>
+来源：<https://github.com/wwpanni/dsh-toolbox>
 
 ### 方式 1：按 GitHub 仓库安装（推荐，重装后一条命令）
 
 ```bash
-dsh plugin --profile web add github:wwpanni/dsh-direct-download
+dsh plugin --profile web add github:wwpanni/dsh-toolbox
 ```
 
 或使用 HTTPS 仓库地址：
 
 ```bash
-dsh plugin --profile web add git+https://github.com/wwpanni/dsh-direct-download.git
+dsh plugin --profile web add git+https://github.com/wwpanni/dsh-toolbox.git
 ```
 
-安装后 **重启 DSH**（或在管理面板里重启），然后刷新网页。插件管理器会把 `dsh-direct-download` 自动加入 `dsh.profile.bundles`。
+安装后 **重启 DSH**（或在管理面板里重启），然后刷新网页。插件管理器会把 `dsh-toolbox` 自动加入 `dsh.profile.bundles`。
 
 ### 方式 2：本地目录安装
 
 ```bash
-git clone https://github.com/wwpanni/dsh-direct-download
-dsh plugin --profile web add ./dsh-direct-download
+git clone https://github.com/wwpanni/dsh-toolbox
+dsh plugin --profile web add ./dsh-toolbox
 ```
 
-也可以把目录放进 `profiles/web/plugins/dsh-direct-download/`，在 `profiles/web/package.json` 的 `dependencies` 写入 `"dsh-direct-download": "file:./plugins/dsh-direct-download"`，并把它加到 `dsh.profile.bundles`，然后在该 profile 目录执行 `pnpm install`，重启 DSH。
+也可以把目录放进 `profiles/web/plugins/dsh-toolbox/`，在 `profiles/web/package.json` 的 `dependencies` 写入 `"dsh-toolbox": "file:./plugins/dsh-toolbox"`，并把它加到 `dsh.profile.bundles`，然后在该 profile 目录执行 `pnpm install`，重启 DSH。
 
 ### 运行要求
 
@@ -180,7 +185,7 @@ dsh plugin --profile web add ./dsh-direct-download
    - 引导页也可以从右侧栏标签条上的「＋」（New tab）打开
    - 工作区文件管理：展开目录、右键行打开菜单（新建/上传/重命名/删除/下载/刷新）；点击文件按格式打开（Markdown 渲染预览、HTML 沙盒预览、JSON 格式化预览，均可切到「编辑」）；编辑时 `Ctrl/Cmd+S` 保存
    - Git：在「更改」里点文件查看差异，行尾 `＋`/`−`/`↩` 分别是暂存/取消暂存/丢弃；在提交框输入信息后点「提交」；「历史」里点提交看差异
-4. **控制台**：插件管理 → 安装的插件 → `dsh-direct-download` → 打开/关闭「直链下载」「工作区文件管理」「Git」
+4. **控制台**：插件管理 → 安装的插件 → `dsh-toolbox` → 打开/关闭「直链下载」「工作区文件管理」「Git」
 
 ## 安全设计
 
