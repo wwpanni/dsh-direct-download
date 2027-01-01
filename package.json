@@ -1,7 +1,7 @@
 {
   "name": "dsh-direct-download",
-  "version": "0.4.0",
-  "description": "DSH plugin: direct streaming download, a sidebar file manager with text editing, a Git source-control/graph tab, and a feature console.",
+  "version": "0.5.0",
+  "description": "DSH plugin: direct streaming download, a sidebar file manager with text editing, a Git source-control/graph tab, a sidebar entry manager, and a feature console.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
