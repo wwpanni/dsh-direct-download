@@ -1,36 +1,82 @@
 # dsh-direct-download
 
-DeepSeek Harness（DSH）插件，包含：
+DeepSeek Harness（DSH）插件，包含三个可分别开关的功能：
 
-**直链下载**：在文件右键「⋯」菜单里增加「直链下载」，通过受 DSH 登录保护的同源 HTTP 路由把原文件流式传给浏览器或手机系统下载器。
+1. **直链下载**：在文件右键「⋯」菜单里增加「直链下载」，通过受 DSH 登录保护的同源 HTTP 路由把原文件流式传给浏览器或手机系统下载器。
+2. **文件管理**：在右侧栏的引导页里增加「文件管理」标签：文件树、搜索、上传、下载、新建/重命名/删除、文本编辑保存，并显示 Git 状态标记。
+3. **Git**：在右侧栏的引导页里增加「Git」标签：查看更改、暂存/取消暂存、丢弃、提交、提交历史图与差异；支持发现工作区里的多个子仓库并切换。
 
-插件管理页里还有本插件的 **控制台**，可以显示该功能并开关（设置按 profile 保存在 `profiles/web/dsh-direct-download.json`，默认开启）。
+插件管理页里的 **控制台** 可以分别开启/关闭「直链下载」「文件管理」「Git」；设置按 profile 保存在 `profiles/web/dsh-direct-download.json`，默认全部开启，修改后立即生效，不需要重启。
 
 **解决什么问题**：DSH 内置的「下载」菜单会先调用 `workspaceFiles.readBytes` 把整个文件读进内存再在浏览器里生成 Blob，默认完整文件上限是 **32 MiB**（另一个 `/api/file` 路由上限 50 MiB），所以 200 MB 左右的 APK、安装包会报：
 
 > 无法保存文件，请检查源文件和目标位置后重试
 
-本插件改为 **认证后的 HTTP 流式下载**（`Content-Disposition: attachment` + `Content-Length` + `Accept-Ranges`），没有 32 MiB 上限，支持断点续传；浏览器走自带下载管理器，Android DSH Web Phone App 的 WebView 会把它交给系统 DownloadManager（写入「下载记录」）。
+本插件改为 **认证后的 HTTP 流式下载**（`Content-Disposition: attachment` + `Content-Length` + `Accept-Ranges`），没有 32 MiB 上限，支持断点续传；浏览器走自带下载管理器，Android DSH Web Phone App 的 WebView 会把它交给系统 DownloadManager（写入「下载记录」）。文件管理和 Git 则补上 DSH 右侧栏缺的写入、编辑与源码管理能力。
 
 ## 功能
+
+### 直链下载
 
 - 文件「⋯」菜单新增「直链下载」，原有「下载」保持不变
 - 流式传输（256 KiB 分块 + 背压），不把大文件读进 Node/WebView 内存
 - 支持 HTTP `Range`（206 Partial Content）断点续传
 - 文件名 UTF-8（`filename*=UTF-8''…`）与 ASCII 回退
 - 只读、仅 `GET`/`HEAD`
-- **控制台**：DSH 插件管理 → 打开 `dsh-direct-download` 页面，可开启/关闭「直链下载」；关闭后菜单立即消失，Host 路由也会拒绝请求
+
+### 文件管理（右侧栏标签）
+
+- 文件树以当前会话的工作目录为根，按目录懒加载，可切换显示隐藏文件；每个目录/文件旁显示 Git 状态标记（未跟踪 / 新增 / 修改 / 删除 / 冲突 / 重命名）
+- 点击目录展开；点击文本文件在本插件提供的可编辑标签里打开（覆盖 DSH 原生文本预览），图片、PDF、二进制等文件仍交给 DSH 原生预览
+- 搜索文件（文件名或相对路径，最多返回 300 条，结果可截断）
+- 新建文件、新建文件夹、重命名、删除（UI 确认，永久删除，不进回收站）
+- 上传：工具栏或拖拽多个文件到根目录/目录行；服务端流式写入临时文件后原子改名，单文件上限 8 GiB
+- 下载：单个文件走「直链下载」路由（没有 32 MiB 限制）
+- 文本编辑：最多读取 2 MiB 文本；保存时按读取时的 `mtime` 做冲突检测，文件被外部修改则提示，可「强制覆盖」；保存为临时文件 + 原子改名，保留原文件权限
+- 二进制文件或超过 2 MiB 的文本只提供下载，不在编辑器里打开
+
+### Git（右侧栏标签）
+
+- 当前会话工作区本身是 Git 仓库时直接使用它；如果工作区只是仓库容器（根目录不是仓库），自动发现最多 4 层内的子仓库（最多 50 个），并在顶部提供仓库切换下拉框
+- 显示当前分支、是否 detached、上游、领先/落后计数
+- 更改分组：冲突、已暂存、更改（未暂存）、未跟踪；显示每个文件的增/删行数
+- 暂存 / 取消暂存（单文件或全部）、丢弃未暂存的已跟踪文件更改（UI 确认）、提交（提交信息必填）
+- 提交历史：最近 60 条（暂不分页），多泳道提交图（与参考实现一致的布局算法），点击提交查看该提交的差异
+- 点击更改文件查看差异（`git diff` / `git diff --cached`）
+- 非 Git 仓库时提供「初始化 Git 仓库」（在会话工作目录执行 `git init`）
+- 当前不支持在界面里 push/pull、切换分支、rebase/revert/cherry-pick 或生成 AI 提交信息；可使用各自终端或 `git.*` 接口扩展
+
+### 控制台
+
+- DSH 插件管理 → 打开 `dsh-direct-download` 页面，三个开关分别控制「直链下载」「文件管理」「Git」
+- 关闭「直链下载」：文件菜单立即消失，`/api/direct-download` 返回 403
+- 关闭「文件管理」：右侧栏的「文件管理」引导卡片与标签立即消失，`fs.*` 接口与上传路由返回 403；已打开的「文件管理」标签会尽量关闭
+- 关闭「Git」：右侧栏的「Git」引导卡片与标签立即消失，`git.*` 接口返回 403；已打开的「Git」标签会尽量关闭
+- 修改写入 `profiles/web/dsh-direct-download.json`，只影响当前 profile；读取失败时默认全部开启
 
 ## 工作原理
 
-- **Host 侧**：在 DSH `webServer` 上注册 `GET|HEAD /api/direct-download?sessionId=…&path=…`
-  - 路由 `auth: 'required'`，只接受已登录的 DSH `owner` 会话（未登录返回 401/302）
-  - 用 `ctx.get('workspaceFiles').scopeOf(sessionId)` 取当前会话的工作区根目录（兼容 0.3.x 的 `workspaceRoot` 与 0.4.x 的 `roots[{host, rootDir}]`）
-  - `realpath` 后确认文件位于工作区根目录内，拒绝隐藏路径（`.xxx` 文件/目录）和隐藏文件
-  - `O_NOFOLLOW` 打开文件，基于打开的 fd 做 stat 与流式读取
-  - 响应带 `Content-Disposition: attachment`、`X-Content-Type-Options: nosniff`、`X-Accel-Buffering: no`
-- **Client 侧**：向 `contextMenus` 注册 `target: 'file'` 的「直链下载」；点击后把同源 URL 放进一个隐藏 iframe 触发下载（不使用 `fetch`/`Blob`，也不走手机 App 的 blob→base64 桥）
-- **控制台/开关**：Host 在 `GET|POST /api/dsh-direct-download/settings` 读写设置；Client 在插件管理 `plugins.bundle.config` 插槽（key 为包名 `dsh-direct-download`）注册控制台组件，并缓存设置用于菜单的条件显示。
+- **Host 侧**
+  - `GET|HEAD /api/direct-download?sessionId=…&path=…`：流式下载
+    - `auth: 'required'`，只接受已登录的 DSH `owner` 会话（未登录返回 401/302）
+    - 用 `ctx.get('workspaceFiles').scopeOf(sessionId)` 取当前会话的工作区根目录（兼容 0.3.x 的 `workspaceRoot` 与 0.4.x 的 `roots[{host, rootDir}]`），再加上当前会话实际工作目录
+    - `realpath` 后确认文件位于授权根目录内，拒绝隐藏路径（`.xxx` 文件/目录）和隐藏文件
+    - `O_NOFOLLOW` 打开文件，基于打开的 fd 做 stat 与流式读取
+    - 响应带 `Content-Disposition: attachment`、`X-Content-Type-Options: nosniff`、`X-Accel-Buffering: no`
+  - `GET|HEAD|POST /api/dsh-direct-download/settings`：读写 `directDownload` / `sidebarFiles` / `sidebarGit`
+  - `POST /api/dsh-direct-download/api/<method>`：文件与 Git 的 JSON 接口，方法包括
+    - `session.root`
+    - `fs.list` / `fs.read` / `fs.write` / `fs.mkdir` / `fs.createFile` / `fs.rename` / `fs.remove` / `fs.search`
+    - `git.status` / `git.diff` / `git.log` / `git.commit-diff` / `git.stage` / `git.unstage` / `git.discard` / `git.commit` / `git.init` / `git.branches` / `git.checkout` / `git.repositories`
+    - 所有文件操作把路径限制在当前会话的工作目录内（`realpath` 校验父目录，拒绝符号链接逃逸）；写入使用同目录临时文件 + `rename`；Git 命令通过系统 `git` 以 argv 数组执行，路径使用 `--literal-pathspecs` / `--`，修订使用 `--end-of-options`，不经过 shell
+  - `POST /api/dsh-direct-download/upload?sessionId=…&dir=…&relativePath=…`：原始字节流上传，写临时文件后 `rename`，单文件上限 8 GiB；同样受 `sidebarFiles` 开关控制
+- **Client 侧**
+  - 直链下载：向 `contextMenus` 注册 `target: 'file'` 的「直链下载」，隐藏 iframe 触发
+  - 文件管理 / Git：通过 DSH 的 `ctx.sidebarRightTabs` 注册两个页面标签（`dd-files`、`dd-git`），通过 `sidebar.right.pane.tab` 插槽绘制内容，并在右侧栏引导页注册「文件管理」「Git」入口卡片
+  - 文本编辑器：通过扩展优先级注册 `dd-editor` 标签类型，`patterns` 为 `dsh-resource://file/**`，`canOpen` 按扩展名判断文本；文本文件点击后自动进入可编辑标签，二进制文件继续由原生预览接管
+  - 标签注册跟随开关动态增删：关闭功能时注销对应标签类型、插槽内容和引导卡片，并关闭当前屏幕上该类型的已打开标签
+  - 设置由 Client 缓存并订阅：控制台保存后立即重新注册/注销标签，不需要刷新页面
+  - Git 提交图布局算法改编自 `dsh-better-sidebar`（MIT，Copyright (c) 2026 dsh-external），详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
 
 ## 安装
 
@@ -59,32 +105,44 @@ dsh plugin --profile web add ./dsh-direct-download
 
 也可以把目录放进 `profiles/web/plugins/dsh-direct-download/`，在 `profiles/web/package.json` 的 `dependencies` 写入 `"dsh-direct-download": "file:./plugins/dsh-direct-download"`，并把它加到 `dsh.profile.bundles`，然后在该 profile 目录执行 `pnpm install`，重启 DSH。
 
+### 运行要求
+
+- DSH `>= 0.4.0-rc.1 < 0.5.0-0`（右侧栏 `sidebarRightTabs` / `sidebarRight` 接口需要 0.4.x）
+- Node.js `>= 22.18`
+- Git 标签需要服务器 `PATH` 中有 `git`；没有 `git` 时直链下载和文件管理仍可用，Git 标签会显示错误
+
 ## 使用
 
 1. 刷新 DSH 网页（首次安装或更新后必须刷新，客户端脚本按启动版本缓存）
 2. 在消息里的文件卡片或文件链接上点「⋯」→ **「直链下载」**
-3. 浏览器：由浏览器下载管理器保存；手机 App：由系统 DownloadManager 保存并出现在「下载记录」
-4. **控制台**：插件管理 → 安装的插件 → `dsh-direct-download` → 打开/关闭「直链下载」
+3. 右侧栏：点会话右上角的展开按钮（Open right sidebar）→ 引导页里点 **「文件管理」** 或 **「Git」**
+   - 引导页也可以从右侧栏标签条上的「＋」（New tab）打开
+   - 文件管理：展开目录、右键行打开菜单（新建/上传/重命名/删除/下载/刷新）；点击文本文件打开可编辑标签；`Ctrl/Cmd+S` 保存
+   - Git：在「更改」里点文件查看差异，行尾 `＋`/`−`/`↩` 分别是暂存/取消暂存/丢弃；在提交框输入信息后点「提交」；「历史」里点提交看差异
+4. **控制台**：插件管理 → 安装的插件 → `dsh-direct-download` → 打开/关闭「直链下载」「文件管理」「Git」
 
 ## 安全设计
 
-- 必须登录 DSH；登录 cookie `SameSite=Strict`，且处理函数显式校验对端身份为 `owner`
+- 必须登录 DSH；登录 cookie `SameSite=Strict`，且所有路由处理函数显式校验对端身份为 `owner`
 - 拒绝 `Sec-Fetch-Site: cross-site`
-- 只能下载**当前会话工作区**内的普通文件；越界、隐藏路径、符号链接逃逸返回 403/404
-- 默认**不**放行整个飞牛共享父目录（`/vol1/@appshare/Harness`），因为 `.dsh` 数据目录（凭据、会话记录）就在其下
-- 强制附件下载 + `nosniff`，不会在 DSH 源内渲染 HTML/SVG
-- 只读，无上传/修改/删除能力
+- 直链下载只能下载**当前会话工作区**（及其工作目录）内的普通文件；越界、隐藏路径、符号链接逃逸返回 403/404
+- 文件管理接口的所有路径都限制在当前会话的工作目录内；`fs.list` / `fs.read` 做 `realpath` 逃逸检查，写入/创建拒绝符号链接目标，删除/重命名对符号链接本身操作而不跟随
+- 文件管理可以在当前工作区内显示/编辑隐藏文件（由界面开关控制）；直链下载路由仍拒绝 `.xxx` 隐藏路径
+- 上传先写同目录唯一临时文件再 `rename`，失败/超限会清理临时文件；单文件上限 8 GiB
+- 文本保存写入同目录临时文件后原子替换；`baseMtimeMs` 冲突检测避免覆盖外部修改（可显式强制覆盖）
+- Git 命令只使用系统 `git` 二进制，参数为 argv 数组，不经过 shell；路径参数使用 `--literal-pathspecs` 与 `--`，修订/分支参数使用 `--end-of-options`；丢弃更改和删除文件前有明确确认
+- 只读/修改范围：没有上传/修改工作区以外文件的接口；没有 push/pull、删除仓库或改写历史的接口
 - 设置文件是 `profiles/web/dsh-direct-download.json`，只影响当前 profile；修改它不需要重启
 
-### 额外允许的根目录（可选）
+### 额外允许的下载根目录（可选）
 
-默认只允许会话工作区。如需允许其他目录，可设置环境变量（`:` 分隔多个路径）：
+默认只允许会话工作区。如需允许其他目录用于「直链下载」，可设置环境变量（`:` 分隔多个路径）：
 
 ```bash
 DSH_DIRECT_DOWNLOAD_ROOTS=/vol1/@appshare/Harness/工作:/path/to/other
 ```
 
-不要把它指向 DSH 数据目录（如 `.dsh`）或包含凭据的目录。
+不要把它指向 DSH 数据目录（如 `.dsh`）或包含凭据的目录。该环境变量只影响直链下载路由，不影响文件管理/Git 的工作区限制。
 
 ## 反向代理
 
@@ -95,27 +153,34 @@ DSH_DIRECT_DOWNLOAD_ROOTS=/vol1/@appshare/Harness/工作:/path/to/other
 
 ## 兼容性
 
-- 已在 DSH **0.3.0-rc.4**、**0.4.0-rc.1**、**0.4.0-rc.2** 实测通过
-- 直链下载在 0.3.x / 0.4.x 都可用
-- Node ≥ 22.18（使用 `node:fs`、`node:path`；不依赖任何 `@deepseek-ai/*` 包，无需构建步骤）
-- 仅支持本地工作区；远程 exec-host 工作区不支持（会返回 403）
+- 开发/验证于 DSH **0.4.0-rc.2**
+- 右侧栏文件管理与 Git 需要 DSH `0.4.0-rc.1+`（`sidebarRightTabs` / `sidebarRight` / `sidebar.right.pane.tab` 插槽）；更老的 DSH 版本整个插件不会安装或被版本检查拒绝（见 `engines.dsh`）
+- Node ≥ 22.18；无需构建步骤，`lib/` 下即源码
+- 仅支持本地工作区；远程 exec-host 工作区不支持（当前会话工作目录必须是本地可访问路径）
 
 ## 文件结构
 
 ```
-package.json          DSH bundle 清单（dsh.bundle.patch + dsh.client）
+package.json          DSH bundle 清单（dsh.bundle.patch + dsh.client + engines）
 cordis.patch.yml      插入 host 插件条目
-lib/index.js          Host 侧路由（流式下载 / 设置）
-lib/client.js         Client 侧菜单与控制台
+lib/index.js          Host 侧入口：流式下载 / 设置 / 路由注册
+lib/sidebar-api.js    Host 侧文件管理与上传接口、仓库发现与选择
+lib/git.js            Host 侧 Git 命令封装与输出解析
+lib/client.js         Client 侧：直链菜单、文件管理标签、文本编辑标签、Git 标签、控制台
+THIRD_PARTY_NOTICES.md  参考实现的 MIT 许可声明
 ```
 
 ## 开发 / 测试
 
-无构建步骤，`lib/` 下即源码。可以用一个隔离的 profile 验证：
+无构建步骤，`lib/` 下即源码。可以用一个隔离的 profile 启动：
 
 ```bash
 DSH_HOME=/tmp/dsh-test node <dsh>/node_modules/.bin/dsh web --no-open --port 13090
-# 用启动日志里的 token 登录后：
+```
+
+直链下载接口（用启动日志里的 launch token 换 cookie 后）：
+
+```bash
 curl -I --get --data-urlencode 'sessionId=<会话id>' \
   --data-urlencode 'path=<工作区文件名>' \
   'http://127.0.0.1:13090/api/direct-download'
@@ -129,16 +194,53 @@ curl -I --get --data-urlencode 'sessionId=<会话id>' \
 # 读取/修改开关
 curl -b <cookie> http://127.0.0.1:13090/api/dsh-direct-download/settings
 curl -b <cookie> -H 'content-type: application/json' \
-  -d '{"directDownload":true}' \
+  -d '{"directDownload":true,"sidebarFiles":true,"sidebarGit":false}' \
   http://127.0.0.1:13090/api/dsh-direct-download/settings
+```
+
+文件 / Git JSON 接口示例：
+
+```bash
+# 当前会话工作目录与仓库探测结果
+curl -b <cookie> -H 'content-type: application/json' \
+  -d '{"sessionId":"session-…"}' \
+  http://127.0.0.1:13090/api/dsh-direct-download/api/session.root
+
+curl -b <cookie> -H 'content-type: application/json' \
+  -d '{"sessionId":"session-…"}' \
+  http://127.0.0.1:13090/api/dsh-direct-download/api/git.status
+
+# 列出目录
+curl -b <cookie> -H 'content-type: application/json' \
+  -d '{"sessionId":"session-…","path":"/绝对/工作区/路径"}' \
+  http://127.0.0.1:13090/api/dsh-direct-download/api/fs.list
+```
+
+上传接口：
+
+```bash
+curl -b <cookie> -X POST \
+  --data-binary @local-file.txt \
+  'http://127.0.0.1:13090/api/dsh-direct-download/upload?sessionId=session-…&dir=<工作目录>&relativePath=sub/file.txt'
 ```
 
 ## 限制与注意
 
 - 下载 URL 的查询参数包含绝对路径，会进入浏览器历史；若 Lucky 开启访问日志也会记录。链接需要 DSH 登录态，不能作为公开分享链接
 - 无并发/限速控制（单用户 NAS 场景可接受）
-- 直接使用 Node `fs` 读取，不经过 DSH 的 `ctx.fs` 沙箱/观察策略
+- 直链下载直接使用 Node `fs` 读取，不经过 DSH 的 `ctx.fs` 沙箱/观察策略
+- 文件管理的搜索是插件自己的有界遍历（最多访问 3 万项、深度 24 层、返回 300 条），不是 ripgrep；大仓库搜索可能不如原生搜索快
+- 文件管理暂不支持文件夹上传选择器、多选打包 zip 下载、权限/属主修改或回收站；删除是永久的
+- 文本编辑器是纯文本 textarea，不是完整代码编辑器：没有语法高亮、自动补全、多光标或图片内嵌预览；超过 2 MiB 的文本只能下载查看
+- 文件树、搜索和 Git 状态按标签生命周期保留；刷新网页后回到根目录折叠状态
+- Git 标签暂不支持界面里的 push/pull、切换分支（Host 接口已提供 `git.branches` / `git.checkout` 供后续扩展）、rebase/revert/cherry-pick、AI 提交信息、分页提交历史（固定 60 条）或 Git blame
+- Git 历史图最多支持一次 60 条提交；每仓库状态最多 5000 条变更；未提交更改统计中一次变更路径超过 2000 条时省略行数统计
+- 提交使用服务器上的 Git 全局身份（不会修改 `user.name` / `user.email`）；未配置身份时提交会报 Git 错误
+- 工作区是仓库容器时，发现子仓库最多 4 层、最多 50 个；不会发现子模块内部的仓库链接
+- 大量文件/大仓库下的目录列表每次最多 5000 项（超出会返回截断标记，界面暂未提示截断）
+- 右侧栏的「文件管理」「Git」标签依赖 DSH 0.4.x 的 `sidebarRightTabs` / `sidebarRight` 接口，DSH 升级后若这些接口变化，标签会停止注册（直链下载不受影响）
+- 插件卸载/停用时，本插件打开的文本编辑标签会随类型注销而无法显示，需关闭后重新打开（文件本身不受影响）
 
 ## License
 
-MIT
+MIT。第三方参考实现声明见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
