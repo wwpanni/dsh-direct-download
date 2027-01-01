@@ -1,14 +1,15 @@
 # dsh-direct-download
 
-DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
+DeepSeek Harness（DSH）插件，包含六个可分别开关的功能：
 
 1. **直链下载**：在文件右键「⋯」菜单里增加「直链下载」，通过受 DSH 登录保护的同源 HTTP 路由把原文件流式传给浏览器或手机系统下载器。
 2. **工作区文件管理**：在右侧栏的引导页里增加「工作区文件管理」标签：文件树、搜索、上传、下载、新建/重命名/删除、文本编辑保存，并显示 Git 状态标记。
 3. **Git**：在右侧栏的引导页里增加「Git」标签：查看更改、暂存/取消暂存、丢弃、提交、提交历史图与差异；支持发现工作区里的多个子仓库并切换。
 4. **侧边栏管理**：接管右侧栏的启动页（引导页），点页面上的「管理」可以自行勾选显示/隐藏各插件在侧边栏里的入口（包含 DSH 官方入口与第三方插件入口）。
 5. **推理等级滑条**：在模型管理菜单里用一条可拖动的推理等级滑条直接替代官方的「推理等级」行，标题为「推理等级」，只在模型菜单打开时显示；参考 `dsh-codex-effort-slider` 的交互，通过 DSH 官方插槽与模型目录实现。
+6. **扩展文件预览**：为 MP4 等 DSH 原生不支持的文件格式提供插件标签页内预览；当前支持 mp4 / m4v / webm / mov / ogv 视频播放，后续其他不兼容格式也会归入这个开关。
 
-插件管理页里的 **控制台** 可以分别开启/关闭「直链下载」「工作区文件管理」「Git」「侧边栏管理」「推理等级滑条」；设置按 profile 保存在 `profiles/web/dsh-direct-download.json`，默认全部开启，修改后立即生效，不需要重启。
+插件管理页里的 **控制台** 可以分别开启/关闭「直链下载」「工作区文件管理」「扩展文件预览」「Git」「侧边栏管理」「推理等级滑条」；设置按 profile 保存在 `profiles/web/dsh-direct-download.json`，默认全部开启，修改后立即生效，不需要重启。
 
 **解决什么问题**：DSH 内置的「下载」菜单会先调用 `workspaceFiles.readBytes` 把整个文件读进内存再在浏览器里生成 Blob，默认完整文件上限是 **32 MiB**（另一个 `/api/file` 路由上限 50 MiB），所以 200 MB 左右的 APK、安装包会报：
 
@@ -18,8 +19,9 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 
 ## 更新说明
 
-最新版本 **0.9.8**：
+最新版本 **0.9.9**：
 
+- 新增独立开关 **「扩展文件预览」**（`extendedPreview`，默认开启）：控制 MP4 等 DSH 原生不支持的文件在本插件标签页内预览；关闭后这些文件交回 DSH 原生预览并关闭已打开的视频标签，后续其他不兼容格式也会归入这个开关；
 - 工作区文件管理支持视频内嵌播放：点击 `.mp4` / `.m4v` / `.webm` / `.mov` / `.ogv` 文件会在插件标签页内用 HTML5 播放器打开，支持进度拖动、音量与全屏；视频通过带 Range 的 `inline=1` 流式路由播放；
 - 修复单档位或不支持调节的模型显示空滑条的问题：模型少于两个推理档位时不再显示滑条，也不隐藏官方「推理等级」行，恢复 DSH 原生模型菜单；
 - 推理等级滑条新增接近参考视频的拖动粒子特效：填充内星点闪烁并轻微漂移，滑钮周围有紫色光晕与飘动星尘；低档无粒子，档位越高越密集，最高档最亮并保留斜向扫光；
@@ -57,6 +59,7 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
   - 其他文本/代码文件默认进入纯文本编辑
   - 以上格式都可在标签顶部切换 **「预览」/「编辑」**，编辑后保存；图片、PDF 等继续交给 DSH 原生预览
 - `.mp4` / `.m4v` / `.webm` / `.mov` / `.ogv` 视频在本插件标签页内直接播放（HTML5 `<video>`，带进度条、音量、全屏），通过 `inline=1` 流式路由支持 Range 进度拖动；浏览器无法解码时提示下载后用系统播放器打开
+- 视频播放由独立开关「扩展文件预览」控制，与「工作区文件管理」开关互不影响（工作区文件管理关闭时仍可通过原生文件卡片打开视频预览）
 - 搜索文件（文件名或相对路径，最多返回 300 条，结果可截断）
 - 新建文件、新建文件夹、重命名、删除（UI 确认，永久删除，不进回收站）
 - 上传：工具栏或拖拽多个文件到根目录/目录行；服务端流式写入临时文件后原子改名，单文件上限 8 GiB
@@ -101,9 +104,10 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 
 ### 控制台
 
-- DSH 插件管理 → 打开 `dsh-direct-download` 页面，五个开关分别控制「直链下载」「工作区文件管理」「Git」「侧边栏管理」「推理等级滑条」
+- DSH 插件管理 → 打开 `dsh-direct-download` 页面，六个开关分别控制「直链下载」「工作区文件管理」「扩展文件预览」「Git」「侧边栏管理」「推理等级滑条」
 - 关闭「直链下载」：文件菜单立即消失，`/api/direct-download` 返回 403
-- 关闭「工作区文件管理」：右侧栏的「工作区文件管理」引导卡片与标签立即消失，`fs.*` 接口与上传路由返回 403；已打开的「工作区文件管理」标签会尽量关闭
+- 关闭「工作区文件管理」：右侧栏的「工作区文件管理」引导卡片与标签立即消失，`fs.*` 接口与上传路由返回 403；已打开的文件管理标签会尽量关闭（不影响「扩展文件预览」）
+- 关闭「扩展文件预览」：不再接管 MP4 等扩展格式的预览，已打开的视频标签会关闭，`inline=1` 视频流返回 403；不影响工作区文件管理
 - 关闭「Git」：右侧栏的「Git」引导卡片与标签立即消失，`git.*` 接口返回 403；已打开的「Git」标签会尽量关闭
 - 关闭「侧边栏管理」：注销启动页接管，恢复 DSH 原生启动页
 - 关闭「推理等级滑条」：模型菜单里立即不再渲染滑条，恢复 DSH 原生模型菜单
@@ -112,13 +116,13 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 ## 工作原理
 
 - **Host 侧**
-  - `GET|HEAD /api/direct-download?sessionId=…&path=…`：流式下载；加 `inline=1` 时改为内联响应（用于视频播放，受 `sidebarFiles` 开关控制，普通下载仍受 `directDownload` 开关控制）
+  - `GET|HEAD /api/direct-download?sessionId=…&path=…`：流式下载；加 `inline=1` 时改为内联响应（用于视频播放，受 `extendedPreview` 开关控制，普通下载仍受 `directDownload` 开关控制）
     - `auth: 'required'`，只接受已登录的 DSH `owner` 会话（未登录返回 401/302）
     - 用 `ctx.get('workspaceFiles').scopeOf(sessionId)` 取当前会话的工作区根目录（兼容 0.3.x 的 `workspaceRoot` 与 0.4.x 的 `roots[{host, rootDir}]`），再加上当前会话实际工作目录
     - `realpath` 后确认文件位于授权根目录内，拒绝隐藏路径（`.xxx` 文件/目录）和隐藏文件
     - `O_NOFOLLOW` 打开文件，基于打开的 fd 做 stat 与流式读取
     - 响应带 `Content-Disposition: attachment`（`inline=1` 时为 `inline`）、按扩展名设置的 `Content-Type`（视频为 `video/mp4` / `video/webm` 等）、`X-Content-Type-Options: nosniff`、`X-Accel-Buffering: no`
-  - `GET|HEAD|POST /api/dsh-direct-download/settings`：读写 `directDownload` / `sidebarFiles` / `sidebarGit` / `sidebarManager` / `hiddenSidebarEntries` / `sidebarEntryOrder` / `effortSlider`
+  - `GET|HEAD|POST /api/dsh-direct-download/settings`：读写 `directDownload` / `sidebarFiles` / `extendedPreview` / `sidebarGit` / `sidebarManager` / `hiddenSidebarEntries` / `sidebarEntryOrder` / `effortSlider`
   - `POST /api/dsh-direct-download/api/<method>`：文件与 Git 的 JSON 接口，方法包括
     - `session.root`
     - `fs.list` / `fs.read` / `fs.write` / `fs.mkdir` / `fs.createFile` / `fs.rename` / `fs.remove` / `fs.search`
@@ -128,7 +132,7 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 - **Client 侧**
   - 直链下载：向 `contextMenus` 注册 `target: 'file'` 的「直链下载」，隐藏 iframe 触发
   - 工作区文件管理 / Git：通过 DSH 的 `ctx.sidebarRightTabs` 注册两个页面标签（`dd-files`、`dd-git`），通过 `sidebar.right.pane.tab` 插槽绘制内容，并在右侧栏引导页注册「工作区文件管理」「Git」入口卡片
-  - 文本编辑器与视频：通过扩展优先级注册 `dd-editor` 标签类型，`patterns` 为 `dsh-resource://file/**`，`canOpen` 接受文本和视频扩展名；文本按扩展名决定默认视图：Markdown 用 `MarkdownText` 渲染，HTML 用沙盒 iframe 预览，JSON 格式化预览，其余进入纯文本编辑，均可切到「编辑」后保存；视频用 HTML5 `<video>` 直接播放 `inline=1` 流式地址，不经过文本读取；图片/PDF 等其他文件继续由原生预览接管
+  - 文本编辑器与视频：通过扩展优先级注册 `dd-editor` 标签类型，`patterns` 为 `dsh-resource://file/**`，`canOpen` 接受文本和视频扩展名（视频由 `extendedPreview` 开关控制）；文本按扩展名决定默认视图：Markdown 用 `MarkdownText` 渲染，HTML 用沙盒 iframe 预览，JSON 格式化预览，其余进入纯文本编辑，均可切到「编辑」后保存；视频用 HTML5 `<video>` 直接播放 `inline=1` 流式地址，不经过文本读取；图片/PDF 等其他文件继续由原生预览接管
   - 标签注册跟随开关动态增删：关闭功能时注销对应标签类型、插槽内容和引导卡片，并关闭当前屏幕上该类型的已打开标签
   - 侧边栏管理：通过 `sidebar.right.tab.guide` chain 插槽接管启动页，用 `ctx.sidebarRightTabs.guide()` 读取所有已注册入口，按 `sidebarEntryOrder` 排序、按 `hiddenSidebarEntries` 过滤卡片；卡片点击仍通过 `tab.actions.openTab(..., { replaceTab: true })` + `close()` 打开，与原生启动页一致
   - 推理等级滑条：向 `conversation.input.model.options` 插槽注册，因此只在模型管理菜单打开时挂载；通过 `ctx.modelDirectories.directoryFor(sessionId)` 读取会话模型目录并订阅变化，拖动松手后调用 `directory.select({ provider, model, reasoningEffort })` 写入；开关开启且菜单打开时，在组件布局阶段隐藏同一菜单中的官方「推理等级」行并把滑条排到「模型」行之后，卸载时恢复全部样式；开关关闭时组件直接返回空
@@ -251,7 +255,7 @@ curl -I --get --data-urlencode 'sessionId=<会话id>' \
 # 读取/修改开关
 curl -b <cookie> http://127.0.0.1:13090/api/dsh-direct-download/settings
 curl -b <cookie> -H 'content-type: application/json' \
-  -d '{"directDownload":true,"sidebarFiles":true,"sidebarGit":false,"sidebarManager":true,"hiddenSidebarEntries":["files:workspace"],"sidebarEntryOrder":["dd-files:files","dd-git:git","files:workspace"],"effortSlider":true}' \
+  -d '{"directDownload":true,"sidebarFiles":true,"extendedPreview":true,"sidebarGit":false,"sidebarManager":true,"hiddenSidebarEntries":["files:workspace"],"sidebarEntryOrder":["dd-files:files","dd-git:git","files:workspace"],"effortSlider":true}' \
   http://127.0.0.1:13090/api/dsh-direct-download/settings
 ```
 
