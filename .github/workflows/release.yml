@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to create/update the release for (for example v0.8.2)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create or update GitHub Release from CHANGELOG
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          notes_file="$RUNNER_TEMP/release-notes.md"
+          awk -v marker="## ${version}" '
+            index($0, marker) == 1 {
+              rest = substr($0, length(marker) + 1)
+              if (rest == "" || rest ~ /^[[:space:]]/) {
+                found = 1
+                next
+              }
+            }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$notes_file"
+          sed -i '/./,$!d' "$notes_file"
+          if ! grep -q '[^[:space:]]' "$notes_file"; then
+            printf '完整更新说明见 [CHANGELOG.md](%s/%s/blob/%s/CHANGELOG.md)。\n' \
+              "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${TAG}" > "$notes_file"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$notes_file"
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file "$notes_file" --verify-tag
+          fi
