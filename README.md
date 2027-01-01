@@ -1,13 +1,14 @@
 # dsh-direct-download
 
-DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
+DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 
 1. **直链下载**：在文件右键「⋯」菜单里增加「直链下载」，通过受 DSH 登录保护的同源 HTTP 路由把原文件流式传给浏览器或手机系统下载器。
 2. **工作区文件管理**：在右侧栏的引导页里增加「工作区文件管理」标签：文件树、搜索、上传、下载、新建/重命名/删除、文本编辑保存，并显示 Git 状态标记。
 3. **Git**：在右侧栏的引导页里增加「Git」标签：查看更改、暂存/取消暂存、丢弃、提交、提交历史图与差异；支持发现工作区里的多个子仓库并切换。
 4. **侧边栏管理**：接管右侧栏的启动页（引导页），点页面上的「管理」可以自行勾选显示/隐藏各插件在侧边栏里的入口（包含 DSH 官方入口与第三方插件入口）。
+5. **推理等级滑条**：在模型管理菜单里增加一条可拖动的推理等级滑条，只在模型菜单打开时显示；参考 `dsh-codex-effort-slider` 的交互，通过 DSH 官方插槽与模型目录实现。
 
-插件管理页里的 **控制台** 可以分别开启/关闭「直链下载」「工作区文件管理」「Git」「侧边栏管理」；设置按 profile 保存在 `profiles/web/dsh-direct-download.json`，默认全部开启，修改后立即生效，不需要重启。
+插件管理页里的 **控制台** 可以分别开启/关闭「直链下载」「工作区文件管理」「Git」「侧边栏管理」「推理等级滑条」；设置按 profile 保存在 `profiles/web/dsh-direct-download.json`，默认全部开启，修改后立即生效，不需要重启。
 
 **解决什么问题**：DSH 内置的「下载」菜单会先调用 `workspaceFiles.readBytes` 把整个文件读进内存再在浏览器里生成 Blob，默认完整文件上限是 **32 MiB**（另一个 `/api/file` 路由上限 50 MiB），所以 200 MB 左右的 APK、安装包会报：
 
@@ -17,8 +18,9 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
 
 ## 更新说明
 
-最新版本 **0.8.2**：
+最新版本 **0.9.0**：
 
+- 新增 **推理等级滑条**（开关 `effortSlider`，默认开启）：在模型管理菜单底部显示一条可拖动滑条，**只在打开模型菜单时出现**，关闭菜单即移除；松手切换到对应推理档位，支持键盘方向键 / Home / End，关闭开关后恢复 DSH 原生模型菜单；
 - Git 标签默认选择当前会话对应的项目仓库（按会话近期工具调用/消息中的仓库路径或名称推断，可手动切换）；
 - 侧边栏入口管理支持 ↑ / ↓ 手动排序，顺序保存在 profile 设置 `sidebarEntryOrder`；
 - 功能名统一为「工作区文件管理」；
@@ -65,6 +67,16 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
 - 非 Git 仓库时提供「初始化 Git 仓库」（在会话工作目录执行 `git init`）
 - 当前不支持在界面里 push/pull、切换分支、rebase/revert/cherry-pick 或生成 AI 提交信息；可使用各自终端或 `git.*` 接口扩展
 
+### 推理等级滑条（模型管理菜单）
+
+- 只在打开输入框上方的 **模型管理菜单** 时显示，位于模型、Effort、Agent teamwork 行下方；关闭菜单后组件随插槽卸载，其他页面和输入框区域都不会出现
+- 档位与名称来自当前会话的官方模型目录（例如 `Low` / `High` / `Max`），当前档位与官方模型菜单保持同步
+- 拖动时实时预览目标档位，松手后通过官方 ModelDirectory 的 `select` 切换到该档位；写入失败会在滑条下方显示错误并触发模型菜单的错误提示
+- 支持键盘：`←` / `→`（或 `↑` / `↓`）切换档位，`Home` / `End` 跳到最低 / 最高档
+- 当前会话处于锁定或忙碌状态时不可拖动，与官方模型菜单的限制一致
+- 开关保存在 profile 设置 `effortSlider`（默认 `true`）；关闭后模型菜单保持 DSH 原样
+- 仅使用 DSH 官方插槽 `conversation.input.model.options` 与 `ctx.modelDirectories`，不查找或修改官方 DOM，DSH 更新后更不容易失效
+
 ### 侧边栏管理（右侧栏启动页）
 
 - 右侧栏启动页（`Start`/引导页）由本插件接管，列出所有已注册的侧边栏入口（DSH 官方的「工作区文件」「上下文」「新建终端」等，以及本插件和第三方插件的入口）
@@ -76,11 +88,12 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
 
 ### 控制台
 
-- DSH 插件管理 → 打开 `dsh-direct-download` 页面，四个开关分别控制「直链下载」「工作区文件管理」「Git」「侧边栏管理」
+- DSH 插件管理 → 打开 `dsh-direct-download` 页面，五个开关分别控制「直链下载」「工作区文件管理」「Git」「侧边栏管理」「推理等级滑条」
 - 关闭「直链下载」：文件菜单立即消失，`/api/direct-download` 返回 403
 - 关闭「工作区文件管理」：右侧栏的「工作区文件管理」引导卡片与标签立即消失，`fs.*` 接口与上传路由返回 403；已打开的「工作区文件管理」标签会尽量关闭
 - 关闭「Git」：右侧栏的「Git」引导卡片与标签立即消失，`git.*` 接口返回 403；已打开的「Git」标签会尽量关闭
 - 关闭「侧边栏管理」：注销启动页接管，恢复 DSH 原生启动页
+- 关闭「推理等级滑条」：模型菜单里立即不再渲染滑条，恢复 DSH 原生模型菜单
 - 修改写入 `profiles/web/dsh-direct-download.json`，只影响当前 profile；读取失败时默认全部开启
 
 ## 工作原理
@@ -92,7 +105,7 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
     - `realpath` 后确认文件位于授权根目录内，拒绝隐藏路径（`.xxx` 文件/目录）和隐藏文件
     - `O_NOFOLLOW` 打开文件，基于打开的 fd 做 stat 与流式读取
     - 响应带 `Content-Disposition: attachment`、`X-Content-Type-Options: nosniff`、`X-Accel-Buffering: no`
-  - `GET|HEAD|POST /api/dsh-direct-download/settings`：读写 `directDownload` / `sidebarFiles` / `sidebarGit` / `sidebarManager` / `hiddenSidebarEntries` / `sidebarEntryOrder`
+  - `GET|HEAD|POST /api/dsh-direct-download/settings`：读写 `directDownload` / `sidebarFiles` / `sidebarGit` / `sidebarManager` / `hiddenSidebarEntries` / `sidebarEntryOrder` / `effortSlider`
   - `POST /api/dsh-direct-download/api/<method>`：文件与 Git 的 JSON 接口，方法包括
     - `session.root`
     - `fs.list` / `fs.read` / `fs.write` / `fs.mkdir` / `fs.createFile` / `fs.rename` / `fs.remove` / `fs.search`
@@ -105,6 +118,7 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
   - 文本编辑器：通过扩展优先级注册 `dd-editor` 标签类型，`patterns` 为 `dsh-resource://file/**`，`canOpen` 按扩展名判断文本；标签内再按扩展名决定默认视图：Markdown 用 `MarkdownText` 渲染，HTML 用沙盒 iframe 预览，JSON 格式化预览，其余进入纯文本编辑；均可切到「编辑」后保存，二进制/图片继续由原生预览接管
   - 标签注册跟随开关动态增删：关闭功能时注销对应标签类型、插槽内容和引导卡片，并关闭当前屏幕上该类型的已打开标签
   - 侧边栏管理：通过 `sidebar.right.tab.guide` chain 插槽接管启动页，用 `ctx.sidebarRightTabs.guide()` 读取所有已注册入口，按 `sidebarEntryOrder` 排序、按 `hiddenSidebarEntries` 过滤卡片；卡片点击仍通过 `tab.actions.openTab(..., { replaceTab: true })` + `close()` 打开，与原生启动页一致
+  - 推理等级滑条：向 `conversation.input.model.options` 插槽注册，因此只在模型管理菜单打开时挂载；通过 `ctx.modelDirectories.directoryFor(sessionId)` 读取会话模型目录并订阅变化，拖动松手后调用 `directory.select({ provider, model, reasoningEffort })` 写入；开关关闭时组件直接返回空
   - 设置由 Client 缓存并订阅：控制台保存后立即重新注册/注销标签，不需要刷新页面
   - Git 提交图布局算法改编自 `dsh-better-sidebar`（MIT，Copyright (c) 2026 dsh-external），详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
 
@@ -224,7 +238,7 @@ curl -I --get --data-urlencode 'sessionId=<会话id>' \
 # 读取/修改开关
 curl -b <cookie> http://127.0.0.1:13090/api/dsh-direct-download/settings
 curl -b <cookie> -H 'content-type: application/json' \
-  -d '{"directDownload":true,"sidebarFiles":true,"sidebarGit":false,"sidebarManager":true,"hiddenSidebarEntries":["files:workspace"],"sidebarEntryOrder":["dd-files:files","dd-git:git","files:workspace"]}' \
+  -d '{"directDownload":true,"sidebarFiles":true,"sidebarGit":false,"sidebarManager":true,"hiddenSidebarEntries":["files:workspace"],"sidebarEntryOrder":["dd-files:files","dd-git:git","files:workspace"],"effortSlider":true}' \
   http://127.0.0.1:13090/api/dsh-direct-download/settings
 ```
 
