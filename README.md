@@ -18,8 +18,9 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 
 ## 更新说明
 
-最新版本 **0.9.7**：
+最新版本 **0.9.8**：
 
+- 工作区文件管理支持视频内嵌播放：点击 `.mp4` / `.m4v` / `.webm` / `.mov` / `.ogv` 文件会在插件标签页内用 HTML5 播放器打开，支持进度拖动、音量与全屏；视频通过带 Range 的 `inline=1` 流式路由播放；
 - 修复单档位或不支持调节的模型显示空滑条的问题：模型少于两个推理档位时不再显示滑条，也不隐藏官方「推理等级」行，恢复 DSH 原生模型菜单；
 - 推理等级滑条新增接近参考视频的拖动粒子特效：填充内星点闪烁并轻微漂移，滑钮周围有紫色光晕与飘动星尘；低档无粒子，档位越高越密集，最高档最亮并保留斜向扫光；
 - 修复拖动推理等级时「智能体团队协作」等模型菜单选项闪一下的问题：提交档位期间官方菜单会短暂禁用选项，现在滑条替代模式下选项保持正常亮度（仍保持禁用防止误点）；
@@ -54,13 +55,14 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
   - `.html` / `.htm` 默认在隔离的沙盒 iframe 中预览
   - `.json` 默认格式化后预览
   - 其他文本/代码文件默认进入纯文本编辑
-  - 以上格式都可在标签顶部切换 **「预览」/「编辑」**，编辑后保存；图片、PDF、二进制等文件仍交给 DSH 原生预览
+  - 以上格式都可在标签顶部切换 **「预览」/「编辑」**，编辑后保存；图片、PDF 等继续交给 DSH 原生预览
+- `.mp4` / `.m4v` / `.webm` / `.mov` / `.ogv` 视频在本插件标签页内直接播放（HTML5 `<video>`，带进度条、音量、全屏），通过 `inline=1` 流式路由支持 Range 进度拖动；浏览器无法解码时提示下载后用系统播放器打开
 - 搜索文件（文件名或相对路径，最多返回 300 条，结果可截断）
 - 新建文件、新建文件夹、重命名、删除（UI 确认，永久删除，不进回收站）
 - 上传：工具栏或拖拽多个文件到根目录/目录行；服务端流式写入临时文件后原子改名，单文件上限 8 GiB
 - 下载：单个文件走「直链下载」路由（没有 32 MiB 限制）
 - 文本编辑：最多读取 2 MiB 文本；保存时按读取时的 `mtime` 做冲突检测，文件被外部修改则提示，可「强制覆盖」；保存为临时文件 + 原子改名，保留原文件权限
-- 二进制文件或超过 2 MiB 的文本只提供下载，不在编辑器里打开
+- 除视频外，其他二进制文件或超过 2 MiB 的文本只提供下载，不在编辑器里打开
 
 ### Git（右侧栏标签）
 
@@ -110,12 +112,12 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 ## 工作原理
 
 - **Host 侧**
-  - `GET|HEAD /api/direct-download?sessionId=…&path=…`：流式下载
+  - `GET|HEAD /api/direct-download?sessionId=…&path=…`：流式下载；加 `inline=1` 时改为内联响应（用于视频播放，受 `sidebarFiles` 开关控制，普通下载仍受 `directDownload` 开关控制）
     - `auth: 'required'`，只接受已登录的 DSH `owner` 会话（未登录返回 401/302）
     - 用 `ctx.get('workspaceFiles').scopeOf(sessionId)` 取当前会话的工作区根目录（兼容 0.3.x 的 `workspaceRoot` 与 0.4.x 的 `roots[{host, rootDir}]`），再加上当前会话实际工作目录
     - `realpath` 后确认文件位于授权根目录内，拒绝隐藏路径（`.xxx` 文件/目录）和隐藏文件
     - `O_NOFOLLOW` 打开文件，基于打开的 fd 做 stat 与流式读取
-    - 响应带 `Content-Disposition: attachment`、`X-Content-Type-Options: nosniff`、`X-Accel-Buffering: no`
+    - 响应带 `Content-Disposition: attachment`（`inline=1` 时为 `inline`）、按扩展名设置的 `Content-Type`（视频为 `video/mp4` / `video/webm` 等）、`X-Content-Type-Options: nosniff`、`X-Accel-Buffering: no`
   - `GET|HEAD|POST /api/dsh-direct-download/settings`：读写 `directDownload` / `sidebarFiles` / `sidebarGit` / `sidebarManager` / `hiddenSidebarEntries` / `sidebarEntryOrder` / `effortSlider`
   - `POST /api/dsh-direct-download/api/<method>`：文件与 Git 的 JSON 接口，方法包括
     - `session.root`
@@ -126,7 +128,7 @@ DeepSeek Harness（DSH）插件，包含五个可分别开关的功能：
 - **Client 侧**
   - 直链下载：向 `contextMenus` 注册 `target: 'file'` 的「直链下载」，隐藏 iframe 触发
   - 工作区文件管理 / Git：通过 DSH 的 `ctx.sidebarRightTabs` 注册两个页面标签（`dd-files`、`dd-git`），通过 `sidebar.right.pane.tab` 插槽绘制内容，并在右侧栏引导页注册「工作区文件管理」「Git」入口卡片
-  - 文本编辑器：通过扩展优先级注册 `dd-editor` 标签类型，`patterns` 为 `dsh-resource://file/**`，`canOpen` 按扩展名判断文本；标签内再按扩展名决定默认视图：Markdown 用 `MarkdownText` 渲染，HTML 用沙盒 iframe 预览，JSON 格式化预览，其余进入纯文本编辑；均可切到「编辑」后保存，二进制/图片继续由原生预览接管
+  - 文本编辑器与视频：通过扩展优先级注册 `dd-editor` 标签类型，`patterns` 为 `dsh-resource://file/**`，`canOpen` 接受文本和视频扩展名；文本按扩展名决定默认视图：Markdown 用 `MarkdownText` 渲染，HTML 用沙盒 iframe 预览，JSON 格式化预览，其余进入纯文本编辑，均可切到「编辑」后保存；视频用 HTML5 `<video>` 直接播放 `inline=1` 流式地址，不经过文本读取；图片/PDF 等其他文件继续由原生预览接管
   - 标签注册跟随开关动态增删：关闭功能时注销对应标签类型、插槽内容和引导卡片，并关闭当前屏幕上该类型的已打开标签
   - 侧边栏管理：通过 `sidebar.right.tab.guide` chain 插槽接管启动页，用 `ctx.sidebarRightTabs.guide()` 读取所有已注册入口，按 `sidebarEntryOrder` 排序、按 `hiddenSidebarEntries` 过滤卡片；卡片点击仍通过 `tab.actions.openTab(..., { replaceTab: true })` + `close()` 打开，与原生启动页一致
   - 推理等级滑条：向 `conversation.input.model.options` 插槽注册，因此只在模型管理菜单打开时挂载；通过 `ctx.modelDirectories.directoryFor(sessionId)` 读取会话模型目录并订阅变化，拖动松手后调用 `directory.select({ provider, model, reasoningEffort })` 写入；开关开启且菜单打开时，在组件布局阶段隐藏同一菜单中的官方「推理等级」行并把滑条排到「模型」行之后，卸载时恢复全部样式；开关关闭时组件直接返回空
@@ -287,6 +289,7 @@ curl -b <cookie> -X POST \
 - 工作区文件管理的搜索是插件自己的有界遍历（最多访问 3 万项、深度 24 层、返回 300 条），不是 ripgrep；大仓库搜索可能不如原生搜索快
 - 工作区文件管理暂不支持文件夹上传选择器、多选打包 zip 下载、权限/属主修改或回收站；删除是永久的
 - 文本编辑模式仍是纯文本 textarea，不是完整代码编辑器：没有语法高亮、自动补全、多光标；Markdown/HTML/JSON 的预览是只读的，编辑需切到「编辑」模式保存；超过 2 MiB 的文本只能下载查看
+- 视频内嵌播放依赖浏览器/WebView 支持的编码：常见 H.264/AAC 的 MP4 可播放，MKV、部分 HEVC 或专有编码可能无法解码；无法播放时可点「下载」用系统播放器打开
 - Markdown 预览复用 DSH 的 `MarkdownText`，本地相对图片路径通过 `/api/file` 读取；如果文件过大或含不支持的语法，会退回纯文本显示或由 DSH 原生预览处理
 - HTML 预览使用 `sandbox="allow-scripts"` 的 iframe（无同源权限），脚本不会访问 DSH 页面；预览与编辑切换不会自动保存，仍需点「保存」
 - 文件树、搜索和 Git 状态按标签生命周期保留；刷新网页后回到根目录折叠状态
