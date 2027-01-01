@@ -15,6 +15,18 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
 
 本插件改为 **认证后的 HTTP 流式下载**（`Content-Disposition: attachment` + `Content-Length` + `Accept-Ranges`），没有 32 MiB 上限，支持断点续传；浏览器走自带下载管理器，Android DSH Web Phone App 的 WebView 会把它交给系统 DownloadManager（写入「下载记录」）。工作区文件管理和 Git 则补上 DSH 右侧栏缺的写入、编辑与源码管理能力。
 
+## 更新说明
+
+最新版本 **0.8.2**：
+
+- Git 标签默认选择当前会话对应的项目仓库（按会话近期工具调用/消息中的仓库路径或名称推断，可手动切换）；
+- 侧边栏入口管理支持 ↑ / ↓ 手动排序，顺序保存在 profile 设置 `sidebarEntryOrder`；
+- 功能名统一为「工作区文件管理」；
+- 文件按格式预览：Markdown 渲染、HTML 沙盒预览、JSON 格式化预览，并可切换编辑；
+- 侧边栏管理支持显示/隐藏入口与手动排序，入口图标已补全。
+
+完整的历史版本记录见 [CHANGELOG.md](./CHANGELOG.md)。
+
 ## 功能
 
 ### 直链下载
