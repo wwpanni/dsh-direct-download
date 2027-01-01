@@ -1,7 +1,7 @@
 {
   "name": "dsh-direct-download",
-  "version": "0.2.0",
-  "description": "DSH plugin: direct streaming download (no 32 MiB RPC cap), ChatGPT-style user-message editing, and a feature console with per-profile switches.",
+  "version": "0.3.0",
+  "description": "DSH plugin: direct streaming download (no 32 MiB RPC cap) and a feature console with a per-profile switch.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
