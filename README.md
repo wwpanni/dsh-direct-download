@@ -44,11 +44,12 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
 ### Git（右侧栏标签）
 
 - 当前会话工作区本身是 Git 仓库时直接使用它；如果工作区只是仓库容器（根目录不是仓库），自动发现最多 4 层内的子仓库（最多 50 个），并在顶部提供仓库切换下拉框
-- 显示当前分支、是否 detached、上游、领先/落后计数
-- 更改分组：冲突、已暂存、更改（未暂存）、未跟踪；显示每个文件的增/删行数
-- 暂存 / 取消暂存（单文件或全部）、丢弃未暂存的已跟踪文件更改（UI 确认）、提交（提交信息必填）
-- 提交历史：最近 60 条（暂不分页），多泳道提交图（与参考实现一致的布局算法），点击提交查看该提交的差异
-- 点击更改文件查看差异（`git diff` / `git diff --cached`）
+- 页面参考 `dsh-better-sidebar` 的 Git 标签布局：
+  - 顶部可折叠 **「更改」** 区块：提交信息输入框（`Ctrl/Cmd+Enter` 提交，也可点「提交」）、按「冲突更改 / 暂存的更改 / 更改（含未跟踪）」分组的目录树（文件夹单链自动折叠）、文件类型图标、状态字母与 `+/-` 行数、组头数量与增删汇总
+  - 文件行悬停/触摸时提供打开文件、暂存或取消暂存、丢弃更改操作；组头提供全部暂存 / 全部取消暂存
+  - 中间 **「提交图」** 区块：多泳道提交图、分支/标签引用徽章、提交标题（最多 80 条，暂不分页）、可切换「自动」刷新
+  - 底部固定 **分支状态栏**：当前分支名与 `*`（未暂存）/ `+`（已暂存）/ `!`（冲突）标记、上游与领先/落后计数
+  - 选中更改文件或提交后，底部出现可拖动调整高度的预览面板：文件只显示「差异」；提交可切换 **「提交详情 / 内容 / 差异」**；提交详情展示标题、作者、时间、完整哈希与复制、父提交、引用徽章、文件列表与增删统计
 - 非 Git 仓库时提供「初始化 Git 仓库」（在会话工作目录执行 `git init`）
 - 当前不支持在界面里 push/pull、切换分支、rebase/revert/cherry-pick 或生成 AI 提交信息；可使用各自终端或 `git.*` 接口扩展
 
@@ -83,7 +84,7 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
   - `POST /api/dsh-direct-download/api/<method>`：文件与 Git 的 JSON 接口，方法包括
     - `session.root`
     - `fs.list` / `fs.read` / `fs.write` / `fs.mkdir` / `fs.createFile` / `fs.rename` / `fs.remove` / `fs.search`
-    - `git.status` / `git.diff` / `git.log` / `git.commit-diff` / `git.stage` / `git.unstage` / `git.discard` / `git.commit` / `git.init` / `git.branches` / `git.checkout` / `git.repositories`
+    - `git.status` / `git.diff` / `git.log` / `git.commit-diff` / `git.commit-info` / `git.stage` / `git.unstage` / `git.discard` / `git.commit` / `git.init` / `git.branches` / `git.checkout` / `git.repositories`
     - 所有文件操作把路径限制在当前会话的工作目录内（`realpath` 校验父目录，拒绝符号链接逃逸）；写入使用同目录临时文件 + `rename`；Git 命令通过系统 `git` 以 argv 数组执行，路径使用 `--literal-pathspecs` / `--`，修订使用 `--end-of-options`，不经过 shell
   - `POST /api/dsh-direct-download/upload?sessionId=…&dir=…&relativePath=…`：原始字节流上传，写临时文件后 `rename`，单文件上限 8 GiB；同样受 `sidebarFiles` 开关控制
 - **Client 侧**
