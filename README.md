@@ -56,9 +56,9 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
 ### 侧边栏管理（右侧栏启动页）
 
 - 右侧栏启动页（`Start`/引导页）由本插件接管，列出所有已注册的侧边栏入口（DSH 官方的「工作区文件」「上下文」「新建终端」等，以及本插件和第三方插件的入口）
-- 启动页右上角有「管理」按钮：打开弹窗后可逐个勾选入口是否显示；隐藏的入口立即从启动页消失，可用「全部显示」一键恢复
+- 启动页右上角有「管理」按钮：打开弹窗后可逐个勾选入口是否显示，并用每行的 ↑ / ↓ 按钮手动调整入口顺序；隐藏的入口立即从启动页消失，可用「全部显示」一键恢复
 - 可管理入口列表会随插件加载/卸载实时更新；每个入口带对应的图标、标题和说明
-- 显示/隐藏偏好保存在 profile 设置 `hiddenSidebarEntries`（`kind:entryId` 数组），跨页面刷新、手机与桌面共用同一 profile 设置
+- 显示/隐藏偏好保存在 profile 设置 `hiddenSidebarEntries`（`kind:entryId` 数组），自定义顺序保存在 `sidebarEntryOrder`（`kind:entryId` 数组，未记录的新入口排在末尾），跨页面刷新、手机与桌面共用同一 profile 设置
 - 入口被隐藏只影响启动页的显示，已打开的标签页、标签栏「＋」或其他命令入口不受影响
 - 关闭「侧边栏管理」开关后，恢复 DSH 原生启动页（原生「更多工具」等原有内容回来）
 
@@ -80,7 +80,7 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
     - `realpath` 后确认文件位于授权根目录内，拒绝隐藏路径（`.xxx` 文件/目录）和隐藏文件
     - `O_NOFOLLOW` 打开文件，基于打开的 fd 做 stat 与流式读取
     - 响应带 `Content-Disposition: attachment`、`X-Content-Type-Options: nosniff`、`X-Accel-Buffering: no`
-  - `GET|HEAD|POST /api/dsh-direct-download/settings`：读写 `directDownload` / `sidebarFiles` / `sidebarGit` / `sidebarManager` / `hiddenSidebarEntries`
+  - `GET|HEAD|POST /api/dsh-direct-download/settings`：读写 `directDownload` / `sidebarFiles` / `sidebarGit` / `sidebarManager` / `hiddenSidebarEntries` / `sidebarEntryOrder`
   - `POST /api/dsh-direct-download/api/<method>`：文件与 Git 的 JSON 接口，方法包括
     - `session.root`
     - `fs.list` / `fs.read` / `fs.write` / `fs.mkdir` / `fs.createFile` / `fs.rename` / `fs.remove` / `fs.search`
@@ -92,7 +92,7 @@ DeepSeek Harness（DSH）插件，包含四个可分别开关的功能：
   - 工作区文件 / Git：通过 DSH 的 `ctx.sidebarRightTabs` 注册两个页面标签（`dd-files`、`dd-git`），通过 `sidebar.right.pane.tab` 插槽绘制内容，并在右侧栏引导页注册「工作区文件」「Git」入口卡片
   - 文本编辑器：通过扩展优先级注册 `dd-editor` 标签类型，`patterns` 为 `dsh-resource://file/**`，`canOpen` 按扩展名判断文本；标签内再按扩展名决定默认视图：Markdown 用 `MarkdownText` 渲染，HTML 用沙盒 iframe 预览，JSON 格式化预览，其余进入纯文本编辑；均可切到「编辑」后保存，二进制/图片继续由原生预览接管
   - 标签注册跟随开关动态增删：关闭功能时注销对应标签类型、插槽内容和引导卡片，并关闭当前屏幕上该类型的已打开标签
-  - 侧边栏管理：通过 `sidebar.right.tab.guide` chain 插槽接管启动页，用 `ctx.sidebarRightTabs.guide()` 读取所有已注册入口，并根据设置的 `hiddenSidebarEntries` 过滤卡片；卡片点击仍通过 `tab.actions.openTab(..., { replaceTab: true })` + `close()` 打开，与原生启动页一致
+  - 侧边栏管理：通过 `sidebar.right.tab.guide` chain 插槽接管启动页，用 `ctx.sidebarRightTabs.guide()` 读取所有已注册入口，按 `sidebarEntryOrder` 排序、按 `hiddenSidebarEntries` 过滤卡片；卡片点击仍通过 `tab.actions.openTab(..., { replaceTab: true })` + `close()` 打开，与原生启动页一致
   - 设置由 Client 缓存并订阅：控制台保存后立即重新注册/注销标签，不需要刷新页面
   - Git 提交图布局算法改编自 `dsh-better-sidebar`（MIT，Copyright (c) 2026 dsh-external），详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
 
@@ -212,7 +212,7 @@ curl -I --get --data-urlencode 'sessionId=<会话id>' \
 # 读取/修改开关
 curl -b <cookie> http://127.0.0.1:13090/api/dsh-direct-download/settings
 curl -b <cookie> -H 'content-type: application/json' \
-  -d '{"directDownload":true,"sidebarFiles":true,"sidebarGit":false,"sidebarManager":true,"hiddenSidebarEntries":["files:workspace"]}' \
+  -d '{"directDownload":true,"sidebarFiles":true,"sidebarGit":false,"sidebarManager":true,"hiddenSidebarEntries":["files:workspace"],"sidebarEntryOrder":["dd-files:files","dd-git:git","files:workspace"]}' \
   http://127.0.0.1:13090/api/dsh-direct-download/settings
 ```
 
@@ -261,7 +261,7 @@ curl -b <cookie> -X POST \
 - 右侧栏的「工作区文件」「Git」标签依赖 DSH 0.4.x 的 `sidebarRightTabs` / `sidebarRight` 接口，DSH 升级后若这些接口变化，标签会停止注册（直链下载不受影响）
 - 插件卸载/停用时，本插件打开的文本编辑标签会随类型注销而无法显示，需关闭后重新打开（文件本身不受影响）
 - 侧边栏管理通过接管 `sidebar.right.tab.guide` 实现；如果同时安装并启用其他也接管该启动页的插件，只会有一个接管者渲染启动页
-- `hiddenSidebarEntries` 最多保存 200 项、每项最长 300 字符；被隐藏的入口在对应插件卸载后残留的 key 不影响其他入口
+- `hiddenSidebarEntries` 与 `sidebarEntryOrder` 最多保存 200 项、每项最长 300 字符；被隐藏的入口在对应插件卸载后残留的 key 不影响其他入口；顺序里已不存在于入口列表的 key 会被忽略
 
 ## License
 
