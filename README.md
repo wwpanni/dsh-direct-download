@@ -21,8 +21,13 @@ DeepSeek Harness（DSH）插件，包含六个可分别开关的功能：
 
 ## 更新说明
 
-最新版本 **0.12.0**：
+最新版本 **0.12.1**：
 
+- 修复代码预览/编辑切换和打开大文件卡顿：
+  - 高亮层虚拟化，只渲染可视区域约 160 行；
+  - 超过 30000 字符的文件先立即显示纯文本，再异步补充高亮（超过 200000 字符仍不启用）；
+  - 预览与编辑共用同一个文本框与高亮层，不再切换 `readOnly`/`caret-color`，避免大文本重排；
+  - 小文件打开即同步高亮；预览模式下输入被拦截，仍可选中复制；
 - 文件预览和编辑增加语法高亮：基于 DSH 共享的代码高亮器，JSON、JS/TS、HTML、CSS、YAML、Markdown 等常见代码文件在「预览」和「编辑」模式下都会显示语法高亮；
 - 「扩展文件预览」改为统一的文件预览/编辑总开关：
   - 开启时插件的文件标签优先于 DSH 原生预览打开文件（文本/代码/视频）；
@@ -79,7 +84,7 @@ DeepSeek Harness（DSH）插件，包含六个可分别开关的功能：
   - `.json` 默认格式化后高亮预览
   - 其他代码文件默认进入带语法高亮的编辑模式，也可切到「预览」查看只读高亮预览
   - 以上格式都可在标签顶部切换 **「预览」/「编辑」**，编辑模式同样显示语法高亮并可保存；图片、PDF 等继续交给 DSH 原生预览
-  - 语法高亮复用 DSH 共享的代码高亮器，支持 JSON、JS/TS、HTML/XML、CSS、YAML、Markdown、Shell 等常见语言；超过 200000 字符的文本自动退回纯文本显示
+  - 语法高亮复用 DSH 共享的代码高亮器，支持 JSON、JS/TS、HTML/XML、CSS、YAML、Markdown、Shell 等常见语言；高亮层只渲染可视区域，超过 30000 字符时先显示纯文本再异步高亮，超过 200000 字符自动退回纯文本显示
 - `.mp4` / `.m4v` / `.webm` / `.mov` / `.ogv` 视频在本插件标签页内直接播放（HTML5 `<video>`，带进度条、音量、全屏），通过 `inline=1` 流式路由支持 Range 进度拖动；浏览器无法解码时提示下载后用系统播放器打开
 - 所有预览、编辑和视频播放都由「扩展文件预览」开关统一控制：开启时插件标签优先接管文件打开；关闭后插件不再接管，文件改由 DSH 原生预览打开（`inline=1` 视频流返回 403）
 - 文件/文件夹菜单提供「直链下载」/「文件夹打包下载」，受「直链下载」开关控制；关闭开关后入口隐藏，`/api/direct-download`（含 `archive=1`）返回 403
@@ -155,7 +160,7 @@ DeepSeek Harness（DSH）插件，包含六个可分别开关的功能：
 - **Client 侧**
   - 直链下载：向 `contextMenus` 注册 `target: 'file'` 的「直链下载」，隐藏 iframe 触发
   - 工作区文件管理 / Git：通过 DSH 的 `ctx.sidebarRightTabs` 注册两个页面标签（`dd-files`、`dd-git`），通过 `sidebar.right.pane.tab` 插槽绘制内容，并在右侧栏引导页注册「工作区文件管理」「Git」入口卡片
-  - 文件预览/编辑与视频：通过扩展优先级注册 `dd-editor` 标签类型（`priority: 'extension'`，高于原生预览的 `fallback`），`patterns` 为 `dsh-resource://file/**`；仅在 `extendedPreview` 开关开启时注册并抢占文件打开。文本按扩展名决定默认视图：Markdown 用 `MarkdownText` 渲染，HTML 用沙盒 iframe 预览，JSON 格式化后高亮预览，其余代码文件默认编辑并可通过「预览」查看只读高亮；高亮使用 DSH 共享的 `languageForPath` + `useCodeHighlighter`（Shiki），编辑模式用透明 textarea + 高亮叠层同步滚动；视频用 HTML5 `<video>` 直接播放 `inline=1` 流式地址；关闭 `extendedPreview` 时注销该标签并关闭已打开的编辑器/视频标签，文件交由原生预览
+  - 文件预览/编辑与视频：通过扩展优先级注册 `dd-editor` 标签类型（`priority: 'extension'`，高于原生预览的 `fallback`），`patterns` 为 `dsh-resource://file/**`；仅在 `extendedPreview` 开关开启时注册并抢占文件打开。文本按扩展名决定默认视图：Markdown 用 `MarkdownText` 渲染，HTML 用沙盒 iframe 预览，JSON 格式化后高亮预览，其余代码文件默认编辑并可通过「预览」查看只读高亮；高亮使用 DSH 共享的 `languageForPath` + `useCodeHighlighter`（Shiki），预览/编辑共用透明 textarea + 虚拟化高亮层（只渲染可视约 160 行），大文件先纯文本后异步高亮；视频用 HTML5 `<video>` 直接播放 `inline=1` 流式地址；关闭 `extendedPreview` 时注销该标签并关闭已打开的编辑器/视频标签，文件交由原生预览
   - 标签注册跟随开关动态增删：关闭功能时注销对应标签类型、插槽内容和引导卡片，并关闭当前屏幕上该类型的已打开标签
   - 侧边栏管理：通过 `sidebar.right.tab.guide` chain 插槽接管启动页，用 `ctx.sidebarRightTabs.guide()` 读取所有已注册入口，按 `sidebarEntryOrder` 排序、按 `hiddenSidebarEntries` 过滤卡片；卡片点击仍通过 `tab.actions.openTab(..., { replaceTab: true })` + `close()` 打开，与原生启动页一致
   - 推理等级滑条：向 `conversation.input.model.options` 插槽注册，因此只在模型管理菜单打开时挂载；通过 `ctx.modelDirectories.directoryFor(sessionId)` 读取会话模型目录并订阅变化，拖动松手后调用 `directory.select({ provider, model, reasoningEffort })` 写入；开关开启且菜单打开时，在组件布局阶段隐藏同一菜单中的官方「推理等级」行并把滑条排到「模型」行之后，卸载时恢复全部样式；开关关闭时组件直接返回空
@@ -317,7 +322,7 @@ curl -b <cookie> -X POST \
 - 工作区文件管理的搜索是插件自己的有界遍历（最多访问 3 万项、深度 24 层、返回 300 条），不是 ripgrep；大仓库搜索可能不如原生搜索快
 - 工作区文件管理暂不支持文件夹上传选择器、多选打包 zip 下载、权限/属主修改或回收站；删除是永久的
 - 文件夹打包下载会跳过隐藏文件/隐藏目录、符号链接和非普通文件（文件名含换行符的条目也会跳过）；空目录会在 ZIP 中保留为空目录条目
-- 编辑模式是带语法高亮叠层的 textarea，不是完整 IDE：没有自动补全、多光标、代码折叠等；超过 200000 字符时关闭高亮退回纯文本；Markdown/HTML/JSON 的预览是只读的，编辑需切到「编辑」模式保存；超过 2 MiB 的文本只能下载查看
+- 编辑模式是带语法高亮叠层的 textarea，不是完整 IDE：没有自动补全、多光标、代码折叠等；超过 30000 字符时先显示纯文本并异步补高亮，超过 200000 字符时关闭高亮退回纯文本；Markdown/HTML/JSON 的预览是只读的，编辑需切到「编辑」模式保存；超过 2 MiB 的文本只能下载查看
 - 视频内嵌播放依赖浏览器/WebView 支持的编码：常见 H.264/AAC 的 MP4 可播放，MKV、部分 HEVC 或专有编码可能无法解码；无法播放时可点「下载」用系统播放器打开
 - Markdown 预览复用 DSH 的 `MarkdownText`，本地相对图片路径通过 `/api/file` 读取；如果文件过大或含不支持的语法，会退回纯文本显示或由 DSH 原生预览处理
 - HTML 预览使用 `sandbox="allow-scripts"` 的 iframe（无同源权限），脚本不会访问 DSH 页面；预览与编辑切换不会自动保存，仍需点「保存」
