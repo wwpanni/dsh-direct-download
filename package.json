@@ -1,6 +1,6 @@
 {
   "name": "dsh-toolbox",
-  "version": "0.12.5",
+  "version": "0.12.6",
   "description": "DSH 工具箱：直链流式下载与文件夹打包下载、带视频内嵌播放的右侧栏工作区文件管理、Git 源码管理与提交图、侧边栏入口管理、模型菜单推理等级滑条，以及功能控制台。",
   "type": "module",
   "main": "lib/index.js",
