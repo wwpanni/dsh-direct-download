@@ -1,7 +1,7 @@
 {
   "name": "dsh-toolbox",
-  "version": "0.11.1",
-  "description": "DSH toolbox: direct streaming download, a sidebar workspace file manager with format-aware previews, video playback and text editing, a Git source-control/graph tab, a sidebar entry manager, a reasoning-effort slider in the model menu, and a feature console.",
+  "version": "0.11.2",
+  "description": "DSH 工具箱：直链流式下载与文件夹打包下载、带格式预览/视频播放/文本编辑的右侧栏工作区文件管理、Git 源码管理与提交图、侧边栏入口管理、模型菜单推理等级滑条，以及功能控制台。",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
